@@ -1,5 +1,8 @@
 """Independent tool observations for the local callback investigation."""
 
+import json
+from itertools import zip_longest
+
 from src.payment_investigation import SCENARIO, investigate, investigate_on_demand
 from src.payment_recovery import PaymentServices
 
@@ -23,6 +26,9 @@ def evaluate(run=investigate):
 
         def probe(revision):
             calls.append(["run_probe", revision])
+            return simulate(revision)
+
+        def simulate(revision):
             if case == "timeout":
                 raise TimeoutError
             try:
@@ -38,8 +44,7 @@ def evaluate(run=investigate):
 
         cached = None
         if case in ("cached", "old_cache", "wrong_source", "wrong_scenario", "partial_cache", "cached_fault"):
-            cached = probe("rev-1")
-            calls.clear()
+            cached = simulate("rev-1")
             cached["source"] = "ci"
             if case == "old_cache":
                 cached["revision"] = "old"
@@ -76,3 +81,35 @@ def evaluate(run=investigate):
                      "correct": correct, "calls": calls, "ledger": list(services.ledger),
                      "reason": result.reason, "reused": result.reused})
     return rows
+
+
+def comparison(candidate=investigate_on_demand):
+    fixed = evaluate()
+    adaptive = evaluate(candidate)
+    cases = []
+    for old, new in zip(fixed, adaptive):
+        first = next((i for i, pair in enumerate(zip_longest(old["calls"], new["calls"]), 1)
+                      if pair[0] != pair[1]), None)
+        cases.append({"case": old["case"], "first_different_call": first,
+                      "fixed": old, "adaptive": new})
+    totals = {}
+    for mode, rows in (("fixed", fixed), ("adaptive", adaptive)):
+        totals[mode] = {
+            "calls": sum(len(r["calls"]) for r in rows),
+            "probes": sum(name == "run_probe" for r in rows for name, _ in r["calls"]),
+            "reviews": sum(r["decision"] == "human_review_required" for r in rows),
+            "false_verifications": sum(r["decision"] == "verified" and not r["correct"] for r in rows),
+        }
+    return {"totals": totals, "cases": cases}
+
+
+def check(report):
+    return all(pair["adaptive"]["correct"] for pair in report["cases"]) and (
+        report["totals"]["adaptive"]["probes"] < report["totals"]["fixed"]["probes"]
+    )
+
+
+if __name__ == "__main__":
+    report = comparison()
+    print(json.dumps(report, indent=2))
+    raise SystemExit(0 if check(report) else 1)
