@@ -39,6 +39,13 @@ class GitHubClient:
             headers["Authorization"] = f"Bearer {self._token}"
         return headers
 
+    def head_sha(self, pull_request: GitHubPullRequest) -> str:
+        response = self._client.get(
+            f"/repos/{pull_request.owner}/{pull_request.repo}/pulls/{pull_request.number}"
+        )
+        response.raise_for_status()
+        return response.json()["head"]["sha"]
+
     def get_pull_request_diff(self, pull_request: GitHubPullRequest) -> str:
         response = self._client.get(
             f"/repos/{pull_request.owner}/{pull_request.repo}/pulls/{pull_request.number}",

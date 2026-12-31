@@ -99,7 +99,10 @@ def main() -> None:
     )
     parser.add_argument("--verify-payment-demo", action="store_true",
                         help="Replay recommended checks on the bundled payment simulator.")
+    parser.add_argument("--review-file", type=Path, help="Local reviewer JSON bound to a PR head.")
     args = parser.parse_args()
+    if args.review_file and args.github_pr is None:
+        parser.error("--review-file requires --github-pr")
 
     github_pull_request = None
     if args.github_pr is not None:
@@ -108,7 +111,10 @@ def main() -> None:
         owner, repo = args.github_repository.split("/", maxsplit=1)
         github_pull_request = GitHubPullRequest(owner=owner, repo=repo, number=args.github_pr)
         with GitHubClient() as github_client:
+            head = github_client.head_sha(github_pull_request)
             change_text = github_client.get_pull_request_diff(github_pull_request)
+            if github_client.head_sha(github_pull_request) != head:
+                parser.error("PR changed while reading the diff; rerun analysis")
         input_type = "git_diff"
     else:
         if args.publish_comment:
@@ -170,6 +176,10 @@ def main() -> None:
     eval_summary = generate_eval_summary(run_eval_cases())
     ai_eval_summary = generate_ai_pr_review_eval_summary(run_ai_pr_review_eval_cases())
     regression_pack = workflow.regression_pack
+    if github_pull_request:
+        from src.pr_review import review_summary
+        feedback = json.loads(args.review_file.read_text(encoding="utf-8")) if args.review_file else None
+        pr_comment += "\n\n" + review_summary(github_pull_request, head, feedback)
     if args.verify_payment_demo:
         from src.payment_report import render_payment_report
         pr_comment += "\n\n" + render_payment_report(regression_pack)
@@ -340,6 +350,8 @@ def main() -> None:
 
     if args.publish_comment and github_pull_request:
         with GitHubClient() as github_client:
+            if github_client.head_sha(github_pull_request) != head:
+                parser.error("PR changed before publication; rerun analysis")
             comment_url = github_client.upsert_pull_request_comment(
                 github_pull_request,
                 pr_comment,
