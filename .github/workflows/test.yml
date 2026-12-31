@@ -46,11 +46,17 @@ jobs:
         run: |
           python -m src.eval_runner
 
+      - name: Check payment evaluation regressions
+        run: |
+          mkdir -p outputs
+          python -m src.payment_regression > outputs/payment-regression.json
+
       - name: Run tests
         run: |
           pytest -q
 
       - name: Upload quality gate outputs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: quality-gate-outputs

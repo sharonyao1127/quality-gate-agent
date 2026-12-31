@@ -351,6 +351,8 @@ See [Roadmap](docs/roadmap.md).
 
 ## More Documentation
 
+- [Payment evaluation and regression checks](docs/payment-evaluation.md)
+
 - [Architecture](docs/architecture.md)
 - [Agent Decision Evals](docs/agent-decision-evals.md)
 - [Demo Script](docs/demo-script.md)
