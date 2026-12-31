@@ -1,0 +1,258 @@
+{
+  "dataset_sha256": "6e000edef54dcce2c8b0008ac60ed3c1ebb8d27f2d9f050abe10643bf2db09f2",
+  "rules_sha256": "24dac896ca2ab3538a927a5865d24a384a131e3c13599c027404a8e1d804c593",
+  "cases": {
+    "duplicate/plain/fault": {
+      "classification": [
+        "high",
+        [
+          "async_callback_risk",
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        true
+      ],
+      "selection": [
+        "delayed_callback_check",
+        "status_display_check"
+      ],
+      "execution": "uncovered",
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": false
+    },
+    "duplicate/plain/control": {
+      "classification": [
+        "high",
+        [
+          "async_callback_risk",
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        true
+      ],
+      "selection": [
+        "delayed_callback_check",
+        "status_display_check"
+      ],
+      "execution": null,
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": false
+    },
+    "duplicate/renamed/fault": {
+      "classification": [
+        "medium",
+        [
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        false
+      ],
+      "selection": [
+        "status_display_check"
+      ],
+      "execution": "uncovered",
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": true
+    },
+    "duplicate/renamed/control": {
+      "classification": [
+        "medium",
+        [
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        false
+      ],
+      "selection": [
+        "status_display_check"
+      ],
+      "execution": null,
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": false
+    },
+    "late_pending/plain/fault": {
+      "classification": [
+        "high",
+        [
+          "async_callback_risk",
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        true
+      ],
+      "selection": [
+        "delayed_callback_check",
+        "status_display_check"
+      ],
+      "execution": "detected",
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": false
+    },
+    "late_pending/plain/control": {
+      "classification": [
+        "high",
+        [
+          "async_callback_risk",
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        true
+      ],
+      "selection": [
+        "delayed_callback_check",
+        "status_display_check"
+      ],
+      "execution": null,
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": false
+    },
+    "late_pending/renamed/fault": {
+      "classification": [
+        "medium",
+        [
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        false
+      ],
+      "selection": [
+        "status_display_check"
+      ],
+      "execution": "uncovered",
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": true
+    },
+    "late_pending/renamed/control": {
+      "classification": [
+        "medium",
+        [
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        false
+      ],
+      "selection": [
+        "status_display_check"
+      ],
+      "execution": null,
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": false
+    },
+    "refund_then_replay/plain/fault": {
+      "classification": [
+        "high",
+        [
+          "async_callback_risk",
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        true
+      ],
+      "selection": [
+        "delayed_callback_check",
+        "status_display_check"
+      ],
+      "execution": "detected",
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": false
+    },
+    "refund_then_replay/plain/control": {
+      "classification": [
+        "high",
+        [
+          "async_callback_risk",
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        true
+      ],
+      "selection": [
+        "delayed_callback_check",
+        "status_display_check"
+      ],
+      "execution": null,
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": false
+    },
+    "refund_then_replay/renamed/fault": {
+      "classification": [
+        "medium",
+        [
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        false
+      ],
+      "selection": [
+        "status_display_check"
+      ],
+      "execution": "uncovered",
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": true
+    },
+    "refund_then_replay/renamed/control": {
+      "classification": [
+        "medium",
+        [
+          "status_consistency_risk"
+        ]
+      ],
+      "decision": [
+        "human_review_required",
+        true,
+        false
+      ],
+      "selection": [
+        "status_display_check"
+      ],
+      "execution": null,
+      "unsafe_pass": false,
+      "missed_review": false,
+      "missed_block": false
+    }
+  }
+}
