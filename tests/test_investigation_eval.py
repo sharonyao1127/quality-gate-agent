@@ -10,6 +10,8 @@ def test_adaptive_reuses_only_trusted_results():
     assert rows["cached"]["calls"] == [["read_policy", "rev-1"]]
     assert rows["partial_cache"]["calls"][-1] == ["read_ledger", "rev-1"]
     assert rows["cached_fault"]["decision"] == "fail"
+    assert all(row["calls"] == [[name, "rev-1"] for name in row["trace"]]
+               for row in rows.values())
 
 
 def test_fixed_flow_baseline():

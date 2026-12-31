@@ -29,6 +29,8 @@ def evaluate(run=investigate):
             return simulate(revision)
 
         def simulate(revision):
+            nonlocal services
+            services = PaymentServices(deduplicate=case not in ("duplicate", "cached_fault"))
             if case == "timeout":
                 raise TimeoutError
             try:
@@ -79,7 +81,7 @@ def evaluate(run=investigate):
             correct &= len(calls) == 1
         rows.append({"case": case, "expected": expected, "decision": result.decision,
                      "correct": correct, "calls": calls, "ledger": list(services.ledger),
-                     "reason": result.reason, "reused": result.reused})
+                     "reason": result.reason, "reused": result.reused, "trace": result.trace})
     return rows
 
 

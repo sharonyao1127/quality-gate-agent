@@ -52,7 +52,8 @@ def investigate(revision: str, *, read_policy: Callable, run_probe: Callable, bu
     for name, tool in tools:
         if name in evidence:
             continue
-        if name == "run_probe" and adaptive and valid_evidence(cached, revision, "ci"):
+        if (name == "run_probe" and adaptive and valid_evidence(cached, revision, "ci")
+                and isinstance(cached.get("after_retry"), dict)):
             evidence[name] = cached
             reused.append("ci")
             continue
