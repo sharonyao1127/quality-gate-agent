@@ -351,6 +351,8 @@ See [Roadmap](docs/roadmap.md).
 
 ## More Documentation
 
+- [Payment investigation: timeout, replay and recovery](docs/payment-investigation.md)
+
 - [Payment evaluation and regression checks](docs/payment-evaluation.md)
 
 - [Architecture](docs/architecture.md)

@@ -1,6 +1,11 @@
 """Bounded evidence collection for the payment callback review demo."""
 from dataclasses import dataclass
 from typing import Callable
+import argparse
+import json
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from dataclasses import asdict
 
 from src.payment_recovery import replay_timeout
 
@@ -14,17 +19,26 @@ class Review:
     evidence: dict
 
 
-def investigate(revision: str, *, read_policy: Callable, run_probe: Callable, budget: int = 2):
+def investigate(revision: str, *, read_policy: Callable, run_probe: Callable, budget: int = 2,
+                checkpoint: Path = None, pause_after_policy: bool = False):
     """Read only the evidence needed for this particular risk hypothesis."""
     if not revision.strip() or budget < 0:
         raise ValueError("Expected a revision and a nonnegative budget")
     trace = []
     evidence = {}
+    if checkpoint and checkpoint.exists():
+        saved = json.loads(checkpoint.read_text(encoding="utf-8"))
+        if saved.get("revision") != revision or saved.get("max_credits") != 1:
+            raise ValueError("Checkpoint does not match this revision and policy")
+        evidence["read_policy"] = saved
+        trace.append("read_policy")
 
     def finish(decision, reason):
         return Review(revision, decision, reason, trace, evidence)
 
     for name, tool in (("read_policy", read_policy), ("run_probe", run_probe)):
+        if name in evidence:
+            continue
         if len(trace) >= budget:
             return finish("human_review_required", "Tool budget exhausted")
         trace.append(name)
@@ -37,6 +51,12 @@ def investigate(revision: str, *, read_policy: Callable, run_probe: Callable, bu
         evidence[name] = result
         if name == "read_policy" and result.get("max_credits") != 1:
             return finish("human_review_required", "Missing single-credit policy")
+        if name == "read_policy" and checkpoint:
+            with NamedTemporaryFile(mode="w", dir=checkpoint.parent, delete=False) as handle:
+                json.dump(result, handle)
+            Path(handle.name).replace(checkpoint)
+            if pause_after_policy:
+                return finish("paused", "Policy saved; resume to run the probe")
 
     observed = evidence["run_probe"].get("after_retry")
     if not isinstance(observed, dict) or type(observed.get("credits")) is not int:
@@ -48,9 +68,29 @@ def investigate(revision: str, *, read_policy: Callable, run_probe: Callable, bu
     return finish("verified", "Callback replay passed; other release checks remain independent")
 
 
-def demo(revision: str, *, deduplicate: bool):
+def demo(revision: str, *, deduplicate: bool, **options):
     return investigate(
         revision,
         read_policy=lambda rev: {"revision": rev, "max_credits": 1},
         run_probe=lambda rev: {"revision": rev, **replay_timeout(deduplicate=deduplicate)},
+        **options,
     )
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Investigate a synthetic callback replay")
+    parser.add_argument("revision")
+    parser.add_argument("--fault", action="store_true")
+    parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--pause", action="store_true")
+    args = parser.parse_args()
+    if args.pause and not args.checkpoint:
+        parser.error("--pause requires --checkpoint")
+    result = demo(args.revision, deduplicate=not args.fault, checkpoint=args.checkpoint,
+                  pause_after_policy=args.pause)
+    print(json.dumps(asdict(result), indent=2))
+    return {"verified": 0, "fail": 1, "human_review_required": 2, "paused": 3}[result.decision]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
