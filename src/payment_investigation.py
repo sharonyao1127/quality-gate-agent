@@ -28,7 +28,8 @@ class Review:
 
 
 def investigate(revision: str, *, read_policy: Callable, run_probe: Callable, budget: int = 2,
-                checkpoint: Path = None, pause_after_policy: bool = False):
+                checkpoint: Path = None, pause_after_policy: bool = False,
+                cached=None, read_ledger=None, adaptive=False):
     """Read only the evidence needed for this particular risk hypothesis."""
     if not revision.strip() or budget < 0:
         raise ValueError("Expected a revision and a nonnegative budget")
@@ -45,17 +46,28 @@ def investigate(revision: str, *, read_policy: Callable, run_probe: Callable, bu
     def finish(decision, reason):
         return Review(revision, decision, reason, trace, evidence, reused)
 
-    for name, tool in (("read_policy", read_policy), ("run_probe", run_probe)):
+    tools = [("read_policy", read_policy), ("run_probe", run_probe)]
+    if adaptive and read_ledger is not None:
+        tools.append(("read_ledger", read_ledger))
+    for name, tool in tools:
         if name in evidence:
             continue
-        if len(trace) + len(reused) >= budget:
+        if name == "run_probe" and adaptive and valid_evidence(cached, revision, "ci"):
+            evidence[name] = cached
+            reused.append("ci")
+            continue
+        if name == "read_ledger":
+            state = evidence["run_probe"].get("after_retry")
+            if not isinstance(state, dict) or "credits" in state or state.get("order") != "paid":
+                continue
+        if len(trace) + int("read_policy" in reused) >= budget:
             return finish("human_review_required", "Tool budget exhausted")
         trace.append(name)
         try:
             result = tool(revision)
         except (TimeoutError, OSError):
             return finish("human_review_required", f"{name} unavailable")
-        source = "policy" if name == "read_policy" else "probe"
+        source = {"read_policy": "policy", "run_probe": "probe", "read_ledger": "ledger"}[name]
         if not valid_evidence(result, revision, source):
             return finish("human_review_required", f"{name} missing or stale")
         evidence[name] = result
@@ -69,13 +81,22 @@ def investigate(revision: str, *, read_policy: Callable, run_probe: Callable, bu
                 return finish("paused", "Policy saved; resume to run the probe")
 
     observed = evidence["run_probe"].get("after_retry")
+    if "read_ledger" in evidence:
+        observed = {**observed, "credits": evidence["read_ledger"].get("credits")}
     if not isinstance(observed, dict) or type(observed.get("credits")) is not int:
         return finish("human_review_required", "Incomplete ledger evidence")
+    if observed["credits"] < 0 or (observed["credits"] > 1 and observed.get("reconciled") is True):
+        return finish("human_review_required", "Contradictory ledger evidence")
     if observed["credits"] != 1:
         return finish("fail", "Single-credit policy violated")
     if observed.get("order") != "paid" or observed.get("reconciled") is not True:
         return finish("human_review_required", "Order or reconciliation unresolved")
     return finish("verified", "Callback replay passed; other release checks remain independent")
+
+
+def investigate_on_demand(revision, **options):
+    """Cached evidence must come from a trusted adapter, never from the change text."""
+    return investigate(revision, adaptive=True, **options)
 
 
 def demo(revision: str, *, deduplicate: bool, **options):

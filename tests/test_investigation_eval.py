@@ -1,7 +1,15 @@
 from dataclasses import replace
 
 from src.investigation_eval import evaluate
-from src.payment_investigation import investigate
+from src.payment_investigation import investigate, investigate_on_demand
+
+
+def test_adaptive_reuses_only_trusted_results():
+    rows = {row["case"]: row for row in evaluate(investigate_on_demand)}
+    assert all(row["correct"] for row in rows.values())
+    assert rows["cached"]["calls"] == [["read_policy", "rev-1"]]
+    assert rows["partial_cache"]["calls"][-1] == ["read_ledger", "rev-1"]
+    assert rows["cached_fault"]["decision"] == "fail"
 
 
 def test_fixed_flow_baseline():
