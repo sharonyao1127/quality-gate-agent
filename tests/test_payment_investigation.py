@@ -1,0 +1,22 @@
+from src.payment_investigation import demo, investigate
+
+
+def test_review_distinguishes_ledger_outcomes():
+    assert demo("a", deduplicate=False).decision == "fail"
+    assert demo("a", deduplicate=True).decision == "verified"
+
+
+def test_stale_policy_stops_before_probe():
+    result = investigate("b", read_policy=lambda rev: {"revision": "a"}, run_probe=None)
+    assert result.decision == "human_review_required"
+    assert result.trace == ["read_policy"]
+
+
+def test_budget_and_stale_probe():
+    policy = lambda rev: {"revision": rev, "max_credits": 1}
+    result = investigate("b", read_policy=policy, run_probe=None, budget=1)
+    assert result.trace == ["read_policy"]
+    assert result.decision == "human_review_required"
+    result = investigate("b", read_policy=policy, run_probe=lambda rev: {"revision": "a"})
+    assert result.decision == "human_review_required"
+    assert "run_probe" not in result.evidence
