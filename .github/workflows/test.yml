@@ -51,6 +51,11 @@ jobs:
           mkdir -p outputs
           python -m src.payment_regression > outputs/payment-regression.json
 
+      - name: Compare payment investigation strategies
+        run: |
+          mkdir -p outputs
+          python -m src.investigation_eval > outputs/investigation-eval.json
+
       - name: Run tests
         run: |
           pytest -q
