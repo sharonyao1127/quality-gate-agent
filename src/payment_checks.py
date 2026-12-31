@@ -48,7 +48,7 @@ class Evidence:
         return self.actual == self.expected
 
 
-def verify_payment(factory: Callable[[], Payment]) -> list[Evidence]:
+def verify_payment(factory: Callable[[], Payment], selected=None) -> list[Evidence]:
     """Replay deterministic event orders, including both refund interleavings."""
     results = []
     for name, events, expected in (
@@ -57,6 +57,8 @@ def verify_payment(factory: Callable[[], Payment]) -> list[Evidence]:
         ("refund_then_replay", ("success", "refund", "success"), ("refunded", 1, 1)),
         ("replay_then_refund", ("success", "success", "refund"), ("refunded", 1, 1)),
     ):
+        if selected is not None and name not in selected:
+            continue
         payment = factory()
         for event in events:
             if event == "success":

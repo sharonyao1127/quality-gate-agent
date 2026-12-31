@@ -97,6 +97,8 @@ def main() -> None:
         default="native",
         help="Agent runtime: native (default) or langgraph (StateGraph-based).",
     )
+    parser.add_argument("--verify-payment-demo", action="store_true",
+                        help="Replay recommended checks on the bundled payment simulator.")
     args = parser.parse_args()
 
     github_pull_request = None
@@ -168,6 +170,9 @@ def main() -> None:
     eval_summary = generate_eval_summary(run_eval_cases())
     ai_eval_summary = generate_ai_pr_review_eval_summary(run_ai_pr_review_eval_cases())
     regression_pack = workflow.regression_pack
+    if args.verify_payment_demo:
+        from src.payment_report import render_payment_report
+        pr_comment += "\n\n" + render_payment_report(regression_pack)
     gate_result = {
         "risk_level": result.overall_risk_level,
         "risk_score": result.overall_risk_score,
