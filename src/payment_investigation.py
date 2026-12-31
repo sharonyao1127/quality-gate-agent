@@ -1,5 +1,5 @@
 """Bounded evidence collection for the payment callback review demo."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 import argparse
 import json
@@ -9,6 +9,13 @@ from dataclasses import asdict
 
 from src.payment_recovery import replay_timeout
 
+SCENARIO = "order_timeout_after_ledger_commit"
+
+
+def valid_evidence(data, revision, source):
+    return (isinstance(data, dict) and data.get("revision") == revision
+            and data.get("scenario") == SCENARIO and data.get("source") == source)
+
 
 @dataclass(frozen=True)
 class Review:
@@ -17,6 +24,7 @@ class Review:
     reason: str
     trace: list[str]
     evidence: dict
+    reused: list[str] = field(default_factory=list)
 
 
 def investigate(revision: str, *, read_policy: Callable, run_probe: Callable, budget: int = 2,
@@ -26,30 +34,32 @@ def investigate(revision: str, *, read_policy: Callable, run_probe: Callable, bu
         raise ValueError("Expected a revision and a nonnegative budget")
     trace = []
     evidence = {}
+    reused = []
     if checkpoint and checkpoint.exists():
         saved = json.loads(checkpoint.read_text(encoding="utf-8"))
-        if saved.get("revision") != revision or saved.get("max_credits") != 1:
+        if not valid_evidence(saved, revision, "policy") or type(saved.get("max_credits")) is not int or saved["max_credits"] != 1:
             raise ValueError("Checkpoint does not match this revision and policy")
         evidence["read_policy"] = saved
-        trace.append("read_policy")
+        reused.append("read_policy")
 
     def finish(decision, reason):
-        return Review(revision, decision, reason, trace, evidence)
+        return Review(revision, decision, reason, trace, evidence, reused)
 
     for name, tool in (("read_policy", read_policy), ("run_probe", run_probe)):
         if name in evidence:
             continue
-        if len(trace) >= budget:
+        if len(trace) + len(reused) >= budget:
             return finish("human_review_required", "Tool budget exhausted")
         trace.append(name)
         try:
             result = tool(revision)
         except (TimeoutError, OSError):
             return finish("human_review_required", f"{name} unavailable")
-        if not isinstance(result, dict) or result.get("revision") != revision:
+        source = "policy" if name == "read_policy" else "probe"
+        if not valid_evidence(result, revision, source):
             return finish("human_review_required", f"{name} missing or stale")
         evidence[name] = result
-        if name == "read_policy" and result.get("max_credits") != 1:
+        if name == "read_policy" and (type(result.get("max_credits")) is not int or result["max_credits"] != 1):
             return finish("human_review_required", "Missing single-credit policy")
         if name == "read_policy" and checkpoint:
             with NamedTemporaryFile(mode="w", dir=checkpoint.parent, delete=False) as handle:
@@ -71,8 +81,9 @@ def investigate(revision: str, *, read_policy: Callable, run_probe: Callable, bu
 def demo(revision: str, *, deduplicate: bool, **options):
     return investigate(
         revision,
-        read_policy=lambda rev: {"revision": rev, "max_credits": 1},
-        run_probe=lambda rev: {"revision": rev, **replay_timeout(deduplicate=deduplicate)},
+        read_policy=lambda rev: {"revision": rev, "source": "policy", "scenario": SCENARIO, "max_credits": 1},
+        run_probe=lambda rev: {"revision": rev, "source": "probe", "scenario": SCENARIO,
+                               **replay_timeout(deduplicate=deduplicate)},
         **options,
     )
 
